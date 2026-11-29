@@ -63,19 +63,6 @@ npm run dev
 
 `dist/`、`output/` 和依赖目录不提交 Git。静态构建会附带本项目与 Three.js 的完整许可声明；单文件 HTML 也保留这些声明。`file://` 模式尚未进行直接浏览器验收，推荐先通过 HTTP 预览。
 
-## 部署到 GitHub
-
-可以直接发布到 **GitHub Pages**，无需租用服务器。仓库已提供只读权限的 CI；推送到 `main` 分支会**自动触发** Pages 构建与发布，也可在 Actions 中手动触发。
-
-1. 将本目录内容放在 GitHub 仓库根目录，包括 `.github/` 和锁文件。
-2. 在仓库 **Settings → Pages → Build and deployment → Source** 中选择 **GitHub Actions**。
-3. 推送（或合并 PR）到 `main`，或打开 **Actions → Deploy to GitHub Pages → Run workflow** 手动触发，选择默认分支。
-4. 工作流成功后，通过 deployment 给出的地址访问站点。
-
-资源使用相对路径，同一份 `dist/` 可用于用户主页和仓库子目录。Pages 中运行的是浏览器教学模型；真实设备固件不在 GitHub 服务器上运行。配置说明与发布检查见 [部署文档](docs/DEPLOYMENT.md)。
-
-学习进度保存在访问者浏览器，不会跨设备同步。更换站点域名或端口也不会自动迁移进度。
-
 ## 课程
 
 前 16 课是机器人的零件库：1–12 补电平、PWM、ADC、I2C 与时序，13–16 把控制权交给外部设备。17–25 是整机主线：感知、执行、反馈、通信、安全停车。分组只用于阅读，不构成解锁门槛。
