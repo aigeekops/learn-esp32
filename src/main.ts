@@ -60,9 +60,29 @@ let values=normalize(lesson,saved[lesson.id]??{}),activeTab='overview',inspected
 let model:Simulation|undefined,snapshot:Snapshot|undefined,lastFrame=0,toastTimer:ReturnType<typeof setTimeout>;
 let activeLine=-1;
 let heldInput=false;const heldKeys=new Set<number>();
-function inputKey(index:number,held:boolean){if(held)heldKeys.add(index);else heldKeys.delete(index);if(status==='stopped'&&held)void run();model?.key(index,held);}
+function inputKey(index:number,held:boolean){
+ if(lesson.id!=='piano'||held===heldKeys.has(index))return;
+ if(held)heldKeys.add(index);else heldKeys.delete(index);
+ if(held&&status==='stopped')void run();
+ else model?.key(index,held);
+ if(model){
+  snapshot=model.tick(0);
+  playTone(snapshot.frequency);
+ }
+}
 function inputButton(held:boolean){heldInput=held;if(status==='stopped'&&held)void run();model?.input(held);}
 let audio:AudioContext|undefined,oscillator:OscillatorNode|undefined,gain:GainNode|undefined;
+let audibleFrequency=0;
+function playTone(frequency:number){
+ if(!audio||!oscillator||!gain)return;
+ const next=settings.sound?frequency:0;
+ if(next===audibleFrequency)return;
+ const now=audio.currentTime;
+ // Keep the current pitch during release and smooth only the amplitude.
+ if(next>0)oscillator.frequency.setValueAtTime(next,now);
+ if((next>0)!==(audibleFrequency>0))gain.gain.setTargetAtTime(next>0?.035:0,now,.005);
+ audibleFrequency=next;
+}
 const lessonArtwork:Record<string,string>={board:'board',blink:'led',button:'button',knob:'pot',pwm:'rgb',light:'light',temperature:'sensor',display:'oled',piano:'piano',servo:'servo',plant:'plant',timing:'clock',wifi:'router',http:'browser',web:'browser',project:'project',distance:'distance',motor:'motor',encoder:'encoder',speed:'speed',differential:'differential',uart:'uart',ble:'ble',espnow:'espnow',robot:'robot'};
 const navs=[['home',ui[2]],['chip',ui[4]],['play',ui[5]],['settings',ui[6]],['globe',ui[7]]];
 $('#app').innerHTML='<aside class="rail" aria-label="'+ui[2]+'"><button id="rail-toggle" aria-expanded="false" aria-label="'+text('展开侧边栏','Expand sidebar')+'">'+icon('right')+'</button>'+navs.map(([name,label])=>'<button data-nav="'+name+'" title="'+label+'" aria-label="'+label+'">'+icon(name,22)+'<span>'+label+'</span></button>').join('')+'<button id="wechat-follow" class="wechat-follow" aria-label="关注公众号极客行动" title="关注公众号 · 极客行动">'+icon('message',21)+'<span>极客行动</span></button><section class="rail-wechat" aria-label="微信公众号 极客行动"><p>微信公众号</p><h2>极客行动</h2><img src="'+wechatQr+'" width="258" height="258" alt="微信公众号极客行动关注二维码"></section><a class="rail-credit" href="https://github.com/aigeekops/learn-esp32" target="_blank" rel="noopener noreferrer" aria-label="GitHub · aigeekops/learn-esp32">GitHub<br>aigeekops/learn-esp32</a></aside>'+
@@ -209,16 +229,20 @@ function updateNav(){document.querySelectorAll<HTMLElement>('[data-nav]').forEac
 function setStatus(s:typeof status){status=s;updateNav();const send=document.querySelector<HTMLButtonElement>('[data-action=send]');if(send)send.disabled=s==='loading';const action=document.querySelector<HTMLElement>('[data-action=run]');if(action)action.textContent=text(s==='stopped'?'运行后可见':'停止程序',s==='stopped'?'Run sketch':'Stop');$('#run').innerHTML=icon(s==='stopped'?'play':'stop');$('#run').classList.toggle('running',s!=='stopped');$('#run').setAttribute('aria-label',s==='stopped'?ui[18]:ui[19]);$('.serial-status').textContent=s==='loading'?text('模拟上传中','Simulating upload'):s==='running'?ui[15]:ui[14];$('.serial-head i').classList.toggle('live',s==='running');}
 async function run(){
  if(status!=='stopped')return;
- const token=++runToken;setStatus('loading');$('.serial-logs').replaceChildren();appendLog(text('模拟编译程序…','Simulating compilation…'));
+ const token=++runToken;$('.serial-logs').replaceChildren();
  if(!audio)try{audio=new AudioContext();gain=audio.createGain();gain.gain.value=0;gain.connect(audio.destination);oscillator=audio.createOscillator();oscillator.type='sine';oscillator.connect(gain);oscillator.start();}catch{}
- await audio?.resume();
- await new Promise(r=>setTimeout(r,settings.reducedMotion?30:600));if(token!==runToken)return;
- appendLog(text('模拟上传至 ESP32…','Simulating upload to ESP32…'));
- await new Promise(r=>setTimeout(r,settings.reducedMotion?30:600));if(token!==runToken)return;
+ const audioReady=audio?.resume().catch(()=>{});
+ if(lesson.id!=='piano'){
+  setStatus('loading');appendLog(text('模拟编译程序…','Simulating compilation…'));
+  await audioReady;
+  await new Promise(r=>setTimeout(r,settings.reducedMotion?30:600));if(token!==runToken)return;
+  appendLog(text('模拟上传至 ESP32…','Simulating upload to ESP32…'));
+  await new Promise(r=>setTimeout(r,settings.reducedMotion?30:600));if(token!==runToken)return;
+ }
  model=new Simulation(lesson.id,values,appendLog);model.input(heldInput);for(const key of heldKeys)model.key(key,true);setStatus('running');appendLog(text('教学模拟运行中。','Teaching simulation running.'));
  if(!done.has(lesson.id)){done.add(lesson.id);store('done',[...done]);renderCards();}
 }
-function stop(){endCommandStream();++runToken;heldInput=false;heldKeys.clear();gain?.gain.setTargetAtTime(0,audio!.currentTime,.015);if(status!=='stopped')appendLog(text('已停止。','Stopped.'));model=undefined;snapshot=undefined;setStatus('stopped');if(settings.schematic)schematic();$('.code-line.active')?.classList.remove('active');activeLine=-1;$('.readout').hidden=true;}
+function stop(){endCommandStream();++runToken;heldInput=false;heldKeys.clear();playTone(0);if(status!=='stopped')appendLog(text('已停止。','Stopped.'));model=undefined;snapshot=undefined;setStatus('stopped');if(settings.schematic)schematic();$('.code-line.active')?.classList.remove('active');activeLine=-1;$('.readout').hidden=true;}
 function setLesson(id:string,updateHash=true){const l=lessons.find(l=>l.id===id);if(!l)return;save();stop();lesson=l;values=normalize(l,saved[l.id]??{});activeTab='overview';setExpandedPanel();$('.code-body').scrollTop=0;$('.serial').style.removeProperty('--serial-height');$('.inspector').hidden=true;Object.assign(stage.settings,settings);stage.setLesson(l,values);inspected='';schematicHover=false;renderCards();const card=$('.course-card.active');$('.course-track').scrollLeft=Math.max(0,card.offsetLeft-($('.course-track').clientWidth-card.clientWidth)/2);renderInfo();renderCode();schematic();$('.schematic').hidden=!settings.schematic;stage.updateCamera();$('.serial-logs').replaceChildren();document.title=title()+' · '+ui[0];if(updateHash)history.replaceState(null,'','#'+l.id);menu='';$('.flyout').hidden=true;updateNav();}
 function setSetting(key:string,value:boolean){(settings as Record<string,boolean>)[key]=value;store('settings',settings);Object.assign(stage.settings,settings);if(key==='schematic'){$('.schematic').hidden=!value;schematic();stage.updateCamera();}document.querySelector('[data-view="'+key+'"]')?.setAttribute('aria-checked',String(value));}
 function openMenu(kind:string){
@@ -274,14 +298,18 @@ window.addEventListener('keydown',e=>{
  if(key==='escape'){if(!$('.inspector').hidden){endCommandStream();$('.inspector').hidden=true;inspected='';syncSchematicSelection();stage.reset();}else if(!$('.flyout').hidden){$('.flyout').hidden=true;menu='';}else if(document.querySelector('.expanded-panel'))setExpandedPanel();else resetView();}
 });
 window.addEventListener('keyup',e=>{if(/^[1-8]$/.test(e.key))inputKey(Number(e.key)-1,false);});
-window.addEventListener('blur',()=>{endCommandStream();for(const key of heldKeys)model?.key(key,false);heldKeys.clear();heldInput=false;model?.input(false);});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){endCommandStream();gain?.gain.setTargetAtTime(0,audio!.currentTime,.01);}lastFrame=0;});
+function releaseInputs(){
+ endCommandStream();for(const key of heldKeys)model?.key(key,false);heldKeys.clear();heldInput=false;model?.input(false);
+ if(lesson.id==='piano')playTone(0);
+}
+window.addEventListener('blur',releaseInputs);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseInputs();playTone(0);}lastFrame=0;});
 function frame(now:number){
  requestAnimationFrame(frame);
  const dt=lastFrame?Math.min(1000,now-lastFrame):0;lastFrame=now;
  if(document.hidden)return;
  if(model&&status==='running')snapshot=model.tick(dt);
- if(gain&&audio&&oscillator){oscillator.frequency.setTargetAtTime(snapshot?.frequency||1000,audio.currentTime,.02);gain.gain.setTargetAtTime(settings.sound&&snapshot?.frequency ? .035 : 0,audio.currentTime,.02);}
+ playTone(snapshot?.frequency??0);
  const readout=$('.readout');readout.hidden=!snapshot;
  if(snapshot){const s=snapshot;showExecution(s);let textValue='';
   if(s.robot)textValue=robotReadout(lesson.id,s.robot,english);
