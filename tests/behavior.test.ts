@@ -13,6 +13,13 @@ test('25 lessons have complete sketches, bilingual guidance and valid GPIO route
  const pins=new Set([...boardLeft,...boardRight]);
  for(const l of lessons){assert.doesNotMatch(source(l,defaults(l)),/@@|undefined|NaN/);assert.match(source(l,defaults(l)),/void setup\(\)/);assert.equal(lessonGuide[l.id].featuresEn.length,3);assert.ok(lessonGuide[l.id].steps.length>=3);assert.ok(lessonGuide[l.id].en.length>=3);for(const c of connections(l))for(const endpoint of [c.from,c.to])if(endpoint.startsWith('board.'))assert.ok(pins.has(endpoint.slice(6)),endpoint);}
 });
+test('the robot route keeps the original numbers of its 12 lessons',()=>{
+ const route=lessons.flatMap((l,index)=>l.optional?[]:[[index+1,l.id]]);
+ assert.deepEqual(route,[
+  [1,'board'],[2,'blink'],[3,'button'],[4,'knob'],[9,'timing'],[17,'distance'],
+  [18,'motor'],[19,'encoder'],[20,'speed'],[21,'differential'],[22,'uart'],[25,'robot']
+ ]);
+});
 test('saved inputs clamp to course limits and reject invalid options',()=>{
  const p=normalize(lesson('blink'),{on:-99,off:99999,color:'invalid',ohms:'220',unknown:9});assert.equal(p.on,50);assert.equal(p.off,2000);assert.equal(p.color,'#df554b');assert.equal(p.ohms,'220');assert.equal(p.unknown,undefined);
 });

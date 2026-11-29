@@ -1,6 +1,6 @@
 import type {RobotSnapshot} from './robot-shared.ts';
 
-const states:Record<string,string>={MEASURING:'测距中',RANGE_TIMEOUT:'无回波 · 已停车',OPEN_LOOP:'开环控制',CLOSED_LOOP:'闭环控制',IDLE:'等待指令',DRIVE:'执行中',STOPPED:'已停车',TIMEOUT:'指令超时 · 已停车',BLOCKED:'障碍停车',CONNECTED:'已连接',DISCONNECTED:'已断开',CHANNEL_MISMATCH:'信道不匹配'};
+const states:Record<string,string>={MEASURING:'测距中',RANGE_TIMEOUT:'无回波 · 已撤去驱动',OPEN_LOOP:'开环控制',CLOSED_LOOP:'闭环控制',IDLE:'等待指令',DRIVE:'执行中',STOPPED:'已撤去驱动',TIMEOUT:'指令超时 · 已撤去驱动',BLOCKED:'障碍过近 · 已撤去驱动',CONNECTED:'已连接',DISCONNECTED:'已断开',CHANNEL_MISMATCH:'信道不匹配'};
 export function robotState(value:string,english=false){return english?value:states[value]??value;}
 export function robotReadout(id:string,s:RobotSnapshot,english=false){
  const t=(zh:string,en:string)=>english?en:zh;

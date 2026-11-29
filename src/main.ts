@@ -1,6 +1,7 @@
 import './style.css';
 import wechatQr from './assets/wechat-qr.jpg?inline';
 import {lessonGuide} from './lesson-guide.ts';
+import {lessonLabs,type LessonLab} from './lesson-labs.ts';
 import {noteNames} from './lessons.ts';
 import {lessons,defaults,normalize} from './lessons.ts';
 import type {Lesson,Values,Param} from './lessons.ts';
@@ -21,7 +22,7 @@ installUIScale();
 
 const $=<T extends HTMLElement=HTMLElement>(selector:string)=>document.querySelector<T>(selector)!;
 const esc=(s:unknown)=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
-const storageKey=(key:string)=>'learn-esp32:'+(key==='done'||key==='values'?'courses-v2:':'')+key;
+const storageKey=(key:string)=>'learn-esp32:'+(['done','values','passedLabs'].includes(key)?'courses-v2:':'')+key;
 const load=<T>(key:string,value:T):T=>{try{return JSON.parse(localStorage.getItem(storageKey(key))??'null')??value;}catch{return value;}};
 function store(key:string,value:unknown){try{localStorage.setItem(storageKey(key),JSON.stringify(value));}catch{toast(english?'Local storage unavailable':'本地存储不可用，刷新后参数不会保留');}}
 const languages=[['zh','简体中文'],['en','English'],['es','Español'],['pt','Português'],['fr','Français'],['de','Deutsch'],['it','Italiano'],['tr','Türkçe'],['id','Bahasa Indonesia'],['ja','日本語'],['ko','한국어'],['hi','हिन्दी'],['he','עברית']];
@@ -52,7 +53,10 @@ const bootTitle=document.querySelector<HTMLElement>('.boot-title');if(bootTitle)
 const bootStep=(zh:string,en:string,value:number)=>boot.progress(english?en:zh,value);
 bootStep('正在加载…','Loading…',.04);
 window.addEventListener('error',()=>boot.fail(text('3D 场景未能启动，请刷新重试。','The 3D scene could not start. Please reload.')),{once:true});
-let done=new Set(load<string[]>('done',[]).filter(id=>lessons.some(l=>l.id===id)));
+const done=new Set(load<string[]>('done',[]).filter(id=>lessons.some(l=>l.id===id)));
+const passedLabs=new Set(load<string[]>('passedLabs',[]).filter(id=>lessonLabs[id]&&done.has(id)));
+const robotRoute=lessons.filter(l=>!l.optional);
+let courseRoute:'all'|'robot'='all';
 let saved=load<Record<string,Values>>('values',{});
 let settings={labels:true,flow:true,grid:true,autoRotate:false,sound:true,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,schematic:true,...load<Record<string,boolean>>('settings',{})};
 let lesson:Lesson=lessons.find(l=>l.id===location.hash.slice(1))??lessons[0];
@@ -85,13 +89,15 @@ function playTone(frequency:number){
 }
 const lessonArtwork:Record<string,string>={board:'board',blink:'led',button:'button',knob:'pot',pwm:'rgb',light:'light',temperature:'sensor',display:'oled',piano:'piano',servo:'servo',plant:'plant',timing:'clock',wifi:'router',http:'browser',web:'browser',project:'project',distance:'distance',motor:'motor',encoder:'encoder',speed:'speed',differential:'differential',uart:'uart',ble:'ble',espnow:'espnow',robot:'robot'};
 const navs=[['home',ui[2]],['chip',ui[4]],['play',ui[5]],['settings',ui[6]],['globe',ui[7]]];
+const allCourses=text('全部课程','All courses'),robotCourses=text('小车主线','Robot path');
+const labTab=text('实验与验收','Lab');
 $('#app').innerHTML='<aside class="rail" aria-label="'+ui[2]+'"><button id="rail-toggle" aria-expanded="false" aria-label="'+text('展开侧边栏','Expand sidebar')+'">'+icon('right')+'</button>'+navs.map(([name,label])=>'<button data-nav="'+name+'" title="'+label+'" aria-label="'+label+'">'+icon(name,22)+'<span>'+label+'</span></button>').join('')+'<button id="wechat-follow" class="wechat-follow" aria-label="关注公众号极客行动" title="关注公众号 · 极客行动">'+icon('message',21)+'<span>极客行动</span></button><section class="rail-wechat" aria-label="微信公众号 极客行动"><p>微信公众号</p><h2>极客行动</h2><img src="'+wechatQr+'" width="258" height="258" alt="微信公众号极客行动关注二维码"></section><a class="rail-credit" href="https://github.com/aigeekops/learn-esp32" target="_blank" rel="noopener noreferrer" aria-label="GitHub · aigeekops/learn-esp32">GitHub<br>aigeekops/learn-esp32</a></aside>'+
 '<main class="main"><header class="masthead"><div class="brand-symbol">'+icon('chip',48)+'</div><div><h1>'+ui[0]+'</h1><p>'+ui[1]+'</p></div></header>'+
 '<section class="workbench" aria-label="3D ESP32"><div class="view-hint">'+text('拖动或 WASD 平移 · Q / E 旋转 · 滚轮缩放','Drag or WASD to pan · Q / E to rotate · Scroll to zoom')+'</div><div class="toolbar" role="toolbar" aria-label="3D">'+[['rotateLeft','向左转','Rotate left'],['rotateRight','向右转','Rotate right'],['minus','缩小','Zoom out'],['plus','放大','Zoom in'],['reset','重置视图','Reset view'],['flow','显示电流流动','Show current flow'],['schematic','显示原理图','Show schematic']].map(([name,zh,en])=>'<button class="tool" data-view="'+name+'" aria-label="'+text(zh,en)+'" title="'+text(zh,en)+'" '+(['flow','schematic'].includes(name)?'role="checkbox" aria-checked="'+settings[name as 'flow'|'schematic']+'"':'')+'>'+icon(name)+'</button>').join('')+'</div><div class="readout" hidden></div><div class="inspector" aria-label="'+text('元件检查器','Component inspector')+'" hidden></div><div class="schematic" hidden></div><div class="minimap" aria-label="'+text('小地图：点击移动视图','Minimap: click to pan')+'" hidden></div></section>'+
-'<div class="progress-block"><div class="progress-inner">'+icon('book',27)+'<div class="progress-copy">'+ui[16]+'<div class="progress-bottom"><div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="'+lessons.length+'"><div id="progress-fill"></div></div><span id="progress-count">0/'+lessons.length+'</span></div></div></div><div class="clock"></div></div>'+
-'<aside class="learning"><section class="panel info-panel" id="info-panel"><div class="tabs" role="tablist">'+['overview','pinout','example','specs'].map((id,i)=>'<button role="tab" id="tab-'+id+'" aria-controls="info-content" aria-selected="'+(i===0)+'" data-tab="'+id+'">'+ui[8+i]+'</button>').join('')+'</div><button class="info-expand" aria-expanded="false" aria-controls="info-panel" title="'+text('展开面板','Expand panel')+'" aria-label="'+text('展开面板','Expand panel')+'">'+icon('expand')+'</button><div class="info-body" role="tabpanel" id="info-content"></div></section>'+
+'<div class="progress-block"><div class="progress-inner">'+icon('book',27)+'<div class="progress-copy"><span id="progress-label">'+allCourses+'</span><div class="progress-bottom"><div class="track" role="progressbar" aria-labelledby="progress-label" aria-valuemin="0" aria-valuemax="'+lessons.length+'"><div id="progress-fill"></div></div><span id="progress-count">0/'+lessons.length+'</span></div></div></div><div class="clock"></div></div>'+
+'<aside class="learning"><section class="panel info-panel" id="info-panel"><div class="tabs" role="tablist">'+['overview','pinout','example','specs'].map((id,i)=>'<button role="tab" id="tab-'+id+'" aria-controls="info-content" aria-selected="'+(i===0)+'" data-tab="'+id+'">'+ui[8+i]+'</button>').join('')+'<button role="tab" id="tab-lab" aria-controls="info-content" aria-selected="false" data-tab="lab" hidden>'+labTab+'</button></div><button class="info-expand" aria-expanded="false" aria-controls="info-panel" title="'+text('展开面板','Expand panel')+'" aria-label="'+text('展开面板','Expand panel')+'">'+icon('expand')+'</button><div class="info-body" role="tabpanel" id="info-content"></div></section>'+
 '<section class="panel code-panel" id="code-panel"><div class="code-head"><h2>'+ui[12]+'</h2><button class="small-btn" id="expand-code" aria-expanded="false" aria-controls="code-panel" aria-label="'+text('展开代码','Expand code')+'">'+icon('expand')+'</button><button class="small-btn" id="copy-code" aria-label="'+ui[17]+'">'+icon('copy')+'</button><button class="small-btn run" id="run" aria-label="'+ui[18]+'">'+icon('play')+'</button></div><div class="code-body" aria-label="Arduino C++"></div><section class="serial"><button class="serial-grip" role="separator" aria-orientation="horizontal" aria-label="'+text('调整串口监视器大小','Resize serial monitor')+'"></button><div class="serial-head"><i></i><span>'+ui[13]+'</span><span class="serial-status">'+ui[14]+'</span><button id="stop" aria-label="'+ui[19]+'">×</button></div><div class="serial-logs" role="log" aria-live="off"></div></section></section></aside>'+
-'<section class="courses"><h2>'+ui[3]+'</h2><div class="course-track" role="group" aria-label="'+ui[3]+'"></div><button class="course-arrow prev" aria-label="'+text('前面的课程','Previous lessons')+'">'+icon('left')+'</button><button class="course-arrow next" aria-label="'+text('更多课程','More lessons')+'">'+icon('right')+'</button></section></main><section class="flyout" hidden></section><div class="toast" role="status" hidden></div><dialog class="wechat-dialog" aria-labelledby="wechat-title"><button class="wechat-close" aria-label="关闭公众号二维码">'+icon('close')+'</button><p class="wechat-eyebrow">一起学 AI X 机器人</p><h2 id="wechat-title">关注「极客行动」</h2><p>微信扫码关注，一起学 AI X 机器人。</p><img src="'+wechatQr+'" width="258" height="258" alt="微信公众号极客行动关注二维码"><p class="wechat-tip">微信扫一扫 · 手机端可长按识别二维码</p></dialog>';
+'<section class="courses"><div class="course-heading"><h2>'+ui[3]+'</h2><div class="course-routes" role="group" aria-label="'+text('课程路线','Course routes')+'"><button type="button" data-route="robot" aria-pressed="false" aria-controls="course-track">'+robotCourses+' · '+robotRoute.length+'</button><button type="button" data-route="all" aria-pressed="true" aria-controls="course-track">'+allCourses+' · '+lessons.length+'</button></div></div><div class="course-track" id="course-track" role="group" aria-label="'+ui[3]+'"></div><button class="course-arrow prev" aria-label="'+text('前面的课程','Previous lessons')+'">'+icon('left')+'</button><button class="course-arrow next" aria-label="'+text('更多课程','More lessons')+'">'+icon('right')+'</button></section></main><section class="flyout" hidden></section><div class="toast" role="status" hidden></div><dialog class="wechat-dialog" aria-labelledby="wechat-title"><button class="wechat-close" aria-label="关闭公众号二维码">'+icon('close')+'</button><p class="wechat-eyebrow">一起学 AI X 机器人</p><h2 id="wechat-title">关注「极客行动」</h2><p>微信扫码关注，一起学 AI X 机器人。</p><img src="'+wechatQr+'" width="258" height="258" alt="微信公众号极客行动关注二维码"><p class="wechat-tip">微信扫一扫 · 手机端可长按识别二维码</p></dialog>';
 const followDialog=$<HTMLDialogElement>('.wechat-dialog');
 $('#wechat-follow').onclick=()=>followDialog.showModal();
 $('.wechat-close').onclick=()=>followDialog.close();
@@ -112,18 +118,101 @@ function updateParam(key:string,value:number|string){
 }
 function renderCards(){
  const track=$('.course-track'),scroll=track.scrollLeft;
- track.innerHTML=lessons.map((l,i)=>'<button class="course-card '+(l.id===lesson.id?'active':'')+'" data-lesson="'+l.id+'" aria-label="'+text('第 '+(i+1)+' 课：','Lesson '+(i+1)+': ')+title(l)+'">'+thumb(lessonArtwork[l.id])+'<span>'+(i+1)+'. '+title(l)+'</span>'+(l.optional?'<i class="optional-mark">'+text('选做','Optional')+'</i>':'')+icon('right')+(done.has(l.id)?'<i class="done-mark">✓</i>':'')+'</button>').join('');
- document.querySelectorAll<HTMLButtonElement>('.course-card').forEach(b=>b.onclick=()=>setLesson(b.dataset.lesson!));
+ const visible=courseRoute==='robot'?robotRoute:lessons;
+ let completed=0;
+ track.innerHTML=visible.map(l=>{
+  const number=lessons.indexOf(l)+1;
+  const current=l.id===lesson.id;
+  const started=done.has(l.id);
+  const passed=lessonLabs[l.id]?passedLabs.has(l.id):started;
+  if(passed)completed++;
+  const elective=l.optional?text('选修','Elective'):'';
+  const learningState=passed?text('已完成','Completed'):started?text('已开始','Started'):'';
+  const label=[text('第 '+number+' 课','Lesson '+number),title(l),elective,learningState].filter(Boolean).join(' · ');
+  return '<button type="button" class="course-card '+(current?'active':'')+'" data-lesson="'+l.id+'" aria-label="'+esc(label)+'"'+(current?' aria-current="true"':'')+'>'+
+   thumb(lessonArtwork[l.id])+'<span>'+number+'. '+esc(title(l))+'</span>'+
+   (elective?'<i class="optional-mark" aria-hidden="true">'+elective+'</i>':'')+icon('right')+
+   (passed?'<i class="done-mark" aria-hidden="true">✓</i>':started?'<i class="started-mark" aria-hidden="true">'+learningState+'</i>':'')+'</button>';
+ }).join('');
+ track.querySelectorAll<HTMLButtonElement>('.course-card').forEach(b=>b.onclick=()=>setLesson(b.dataset.lesson!));
  track.scrollLeft=scroll;
- $('#progress-count').textContent=done.size+'/'+lessons.length;$('#progress-fill').style.width=done.size/lessons.length*100+'%';$('.track').setAttribute('aria-valuenow',String(done.size));
+ document.querySelectorAll<HTMLButtonElement>('[data-route]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.route===courseRoute)));
+ $('#progress-label').textContent=courseRoute==='robot'?robotCourses:allCourses;
+ $('#progress-count').textContent=completed+'/'+visible.length;
+ $('#progress-fill').style.width=completed/visible.length*100+'%';
+ $('.track').setAttribute('aria-valuemax',String(visible.length));
+ $('.track').setAttribute('aria-valuenow',String(completed));
+}
+function centerActiveCourse(){
+ const track=$('.course-track'),card=track.querySelector<HTMLElement>('.course-card.active');
+ if(!card)return;
+ const center=card.getBoundingClientRect().left+(card.clientWidth-track.clientWidth)/2;
+ track.scrollTo({left:track.scrollLeft+center-track.getBoundingClientRect().left,behavior:'instant'});
+}
+function syncLabProgress(){
+ const progress=document.querySelector<HTMLElement>('[data-lab-status]');
+ if(!progress)return;
+ const started=done.has(lesson.id),passed=passedLabs.has(lesson.id);
+ progress.textContent=passed?text('已通过','Passed'):started?text('已开始','Started'):text('未开始','Not started');
+ const check=$<HTMLInputElement>('[data-lab-pass]');
+ check.checked=passed;
+ check.disabled=!started;
+ $('[data-lab-run]').textContent=status==='stopped'?text('运行实验','Run lab'):text('停止实验','Stop lab');
+}
+function renderLab(content:HTMLElement,lab:LessonLab){
+ const localized=(copy:[string,string])=>esc(text(...copy));
+ content.innerHTML='<article class="lesson-lab"><h2>'+text('实验题','Lab challenge')+'</h2>'+
+  '<div class="lab-session"><span data-lab-status role="status"></span><button type="button" class="action-btn primary" data-lab-run></button></div>'+
+  '<p class="lab-question">'+localized(lab.question)+'</p>'+
+  '<div class="lab-controls" role="group" aria-label="'+text('实验控制','Lab controls')+'">'+
+  lab.controls.map(([part,label])=>'<button type="button" class="action-btn" data-lab-part="'+part+'">'+localized(label)+'</button>').join('')+'</div>'+
+  '<p>'+localized(lab.setup)+'</p>'+
+  '<h3>'+text('实验步骤','Procedure')+'</h3><ol class="step-list">'+lab.steps.map(step=>'<li>'+localized(step)+'</li>').join('')+'</ol>'+
+  '<p>'+localized(lab.note)+'</p>'+
+  '<h3>'+text('验收标准','Acceptance criteria')+'</h3><dl class="lab-criteria">'+
+  lab.criteria.map(([name,criterion])=>'<div><dt>'+localized(name)+'</dt><dd>'+localized(criterion)+'</dd></div>').join('')+'</dl>'+
+  '<h3>'+text('提交记录','What to submit')+'</h3><p>'+localized(lab.submission)+'</p>'+
+  (lab.hardware?'<h3>'+text('真机加练','Hardware extension')+'</h3><p>'+localized(lab.hardware)+'</p>':'')+
+  '<label class="lab-pass"><input type="checkbox" data-lab-pass> '+text('我已按验收标准完成实验','I have completed the lab and met the criteria')+'</label></article>';
+ content.querySelectorAll<HTMLButtonElement>('[data-lab-part]').forEach(button=>button.onclick=()=>{
+  openInspector(button.dataset.labPart!);
+  const heading=document.querySelector<HTMLElement>('.inspector:not([hidden]) h3');
+  if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});}
+ });
+ $('[data-lab-run]').onclick=()=>{if(status==='stopped')void run();else stop();};
+ const check=$<HTMLInputElement>('[data-lab-pass]');
+ check.onchange=()=>{
+  if(check.checked)passedLabs.add(lesson.id);else passedLabs.delete(lesson.id);
+  store('passedLabs',[...passedLabs]);renderCards();syncLabProgress();
+ };
+ syncLabProgress();
 }
 function renderInfo(){
- document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String((b as HTMLElement).dataset.tab===activeTab)));
- const content=$('.info-body');content.scrollTop=0;
- if(activeTab==='overview')content.innerHTML='<h2>'+title()+'</h2><p>'+(english?lesson.english:lesson.summary)+'</p><ul class="features">'+(english?lessonGuide[lesson.id].featuresEn:lesson.features).map((s,i)=>'<li><span class="feature-icon">'+icon(lessonGuide[lesson.id].icons[i],21)+'</span><span>'+s+'</span></li>').join('')+'</ul>';
+ const lab=lessonLabs[lesson.id];
+ document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(b=>{
+  b.hidden=b.dataset.tab==='lab'&&!lab;
+  const selected=b.dataset.tab===activeTab;
+  b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;
+ });
+ const content=$('.info-body');
+ content.setAttribute('aria-labelledby','tab-'+activeTab);
+ content.scrollTop=0;
+ if(activeTab==='lab'&&lab){renderLab(content,lab);return;}
+ if(activeTab==='overview')content.innerHTML='<h2>'+title()+'</h2><p>'+(english?lesson.english:lesson.summary)+'</p>'+
+  (lab?'<button type="button" class="action-btn" data-open-lab>'+text('查看实验与验收','Open lab and criteria')+'</button>':'')+'<ul class="features">'+(english?lessonGuide[lesson.id].featuresEn:lesson.features).map((s,i)=>'<li><span class="feature-icon">'+icon(lessonGuide[lesson.id].icons[i],21)+'</span><span>'+s+'</span></li>').join('')+'</ul>';
  if(activeTab==='pinout')content.innerHTML='<h2>'+ui[9]+'</h2><p>'+text('这个电路是怎样接线的。所有 GPIO 按 ESP32 编号。','How this circuit is wired. GPIO numbers refer to the ESP32.')+'</p><table class="pin-table"><thead><tr><th>'+text('引脚','Pin')+'</th><th>'+text('连接到','Connection')+'</th></tr></thead><tbody>'+lesson.pins.map(p=>'<tr data-part="'+p.target+'"><td style="color:'+p.color+'">'+(Number.isFinite(Number(p.pin))?'GPIO'+p.pin:p.pin)+'</td><td>'+esc(english?p.en:p.text)+'</td></tr>').join('')+connections(lesson).filter(c=>c.from==='board.3V3'||c.from==='supply.positive').map(c=>'<tr><td>'+ (c.from==='board.3V3'?'3V3':text('独立 5 V','External 5 V'))+'</td><td>'+({pot:text('电位器一端','Potentiometer end'),sensor:'TMP36 +VS',oled:'OLED VCC',servo:'Servo VCC'}[c.to.split('.')[0]]??c.to)+'</td></tr>').join('')+(lesson.parts.some(p=>!['router','browser'].includes(p))?'<tr><td>GND</td><td>'+text('所有器件和外部电源的公共地','Common ground for components and external supply')+'</td></tr>':'')+'</tbody></table>';
  if(activeTab==='example')content.innerHTML='<h2>'+text('代码怎样工作','How the code works')+'</h2><ol class="step-list">'+exampleSteps().map(s=>'<li>'+s+'</li>').join('')+'</ol><p>'+text('点击代码中带下划线的数值，可打开对应元件检查器。这里运行的是教学模型；真机需在 Arduino IDE 中编译并烧录。','Click an underlined code value to inspect its parameter. This runs a teaching model. Compile and flash the code in Arduino IDE for real hardware.')+'</p>';
  if(activeTab==='specs')content.innerHTML='<h2>'+ui[11]+'</h2><dl class="spec-list">'+lesson.specs.map(([a,b])=>'<dt>'+esc(english?a.split(' / ').at(-1):a.split(' / ')[0])+'</dt><dd>'+esc(b)+'</dd>').join('')+'</dl>';
+ if(activeTab==='example'&&lesson.id==='distance'){
+  content.insertAdjacentHTML('beforeend','<figure class="echo-timing"><figcaption>'+text('超声波回波时序','Ultrasonic echo timing')+'</figcaption>'+
+   '<pre aria-hidden="true">TRIG  ____|‾|__________________\nECHO  _________|‾‾‾‾‾‾‾|_______\n               ↑       ↑</pre>'+
+   '<p>'+text('TRIG 拉高 10 µs。两处箭头是 ECHO 的上升沿和下降沿，中断分别记录时刻，时间差就是回波脉宽。','TRIG goes high for 10 µs. The arrows mark the rising and falling ECHO edges. The interrupt records both times, and their difference is the echo pulse width.')+'</p></figure>');
+ }
+ if(activeTab==='pinout'&&lesson.id==='differential'){
+  content.querySelector('h2')?.insertAdjacentHTML('afterend','<p>'+text('真机接右轮前，先拆下第 17 课接在 GPIO23 的报警 LED，再将 GPIO23 接到驱动器 BIN1。','Before wiring the right wheel, remove lesson 17’s alarm LED from GPIO23, then connect GPIO23 to driver BIN1.')+'</p>');
+ }
+ const openLab=content.querySelector<HTMLButtonElement>('[data-open-lab]');
+ if(openLab)openLab.onclick=()=>{$('#tab-lab').click();$('#tab-lab').focus();};
  content.querySelectorAll<HTMLElement>('[data-part]').forEach(el=>el.onclick=()=>{stage.select(el.dataset.part!);openInspector(el.dataset.part!);});
 }
 function exampleSteps(){return english?lessonGuide[lesson.id].en:lessonGuide[lesson.id].steps;}
@@ -226,7 +315,7 @@ async function startCommandStream(){
 function paramHtml(p:Param){const v=values[p.key];if(p.key==='color')return '<div class="param"><div class="param-head"><span>'+text('颜色','Colour')+'</span></div><div class="color-swatches" role="radiogroup" aria-label="'+text('LED 颜色','LED colour')+'">'+p.options!.map(([c,zh,en])=>'<button role="radio" data-swatch="'+c+'" aria-label="'+text(zh,en)+'" aria-checked="'+(v===c)+'" style="--swatch:'+c+'"><i></i></button>').join('')+'</div></div>';return '<label class="param"><span class="param-head"><span>'+esc(english?p.en:p.label)+'</span><output data-output="'+p.key+'">'+esc(v)+(p.unit?' '+p.unit:'')+'</output></span>'+(p.options?'<select data-param="'+p.key+'" aria-label="'+esc(english?p.en:p.label)+'">'+p.options.map(([v1,zh,en])=>'<option value="'+esc(v1)+'" '+(String(v)===v1?'selected':'')+'>'+esc(english?en:zh)+'</option>').join('')+'</select>':'<input data-param="'+p.key+'" aria-label="'+esc(english?p.en:p.label)+'" type="range" min="'+p.min+'" max="'+p.max+'" step="'+(p.step??1)+'" value="'+esc(v)+'">')+'</label>';}
 function appendLog(s:string){const el=$('.serial-logs');const line=document.createElement('div');line.innerHTML='<span class="log-time">'+((model?.time??0)/1000).toFixed(2).padStart(5,'0')+'</span>'+esc(s);el.append(line);while(el.children.length>160)el.firstElementChild!.remove();el.scrollTop=el.scrollHeight;}
 function updateNav(){document.querySelectorAll<HTMLElement>('[data-nav]').forEach(b=>{const selected=menu===b.dataset.nav||(b.dataset.nav==='play'&&status!=='stopped')||(b.dataset.nav==='home'&&!menu&&status==='stopped');b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});}
-function setStatus(s:typeof status){status=s;updateNav();const send=document.querySelector<HTMLButtonElement>('[data-action=send]');if(send)send.disabled=s==='loading';const action=document.querySelector<HTMLElement>('[data-action=run]');if(action)action.textContent=text(s==='stopped'?'运行后可见':'停止程序',s==='stopped'?'Run sketch':'Stop');$('#run').innerHTML=icon(s==='stopped'?'play':'stop');$('#run').classList.toggle('running',s!=='stopped');$('#run').setAttribute('aria-label',s==='stopped'?ui[18]:ui[19]);$('.serial-status').textContent=s==='loading'?text('模拟上传中','Simulating upload'):s==='running'?ui[15]:ui[14];$('.serial-head i').classList.toggle('live',s==='running');}
+function setStatus(s:typeof status){status=s;updateNav();const send=document.querySelector<HTMLButtonElement>('[data-action=send]');if(send)send.disabled=s==='loading';const action=document.querySelector<HTMLElement>('[data-action=run]');if(action)action.textContent=text(s==='stopped'?'运行后可见':'停止程序',s==='stopped'?'Run sketch':'Stop');$('#run').innerHTML=icon(s==='stopped'?'play':'stop');$('#run').classList.toggle('running',s!=='stopped');$('#run').setAttribute('aria-label',s==='stopped'?ui[18]:ui[19]);$('.serial-status').textContent=s==='loading'?text('模拟上传中','Simulating upload'):s==='running'?ui[15]:ui[14];$('.serial-head i').classList.toggle('live',s==='running');syncLabProgress();}
 async function run(){
  if(status!=='stopped')return;
  const token=++runToken;$('.serial-logs').replaceChildren();
@@ -240,10 +329,10 @@ async function run(){
   await new Promise(r=>setTimeout(r,settings.reducedMotion?30:600));if(token!==runToken)return;
  }
  model=new Simulation(lesson.id,values,appendLog);model.input(heldInput);for(const key of heldKeys)model.key(key,true);setStatus('running');appendLog(text('教学模拟运行中。','Teaching simulation running.'));
- if(!done.has(lesson.id)){done.add(lesson.id);store('done',[...done]);renderCards();}
+ if(!done.has(lesson.id)){done.add(lesson.id);store('done',[...done]);renderCards();syncLabProgress();}
 }
 function stop(){endCommandStream();++runToken;heldInput=false;heldKeys.clear();playTone(0);if(status!=='stopped')appendLog(text('已停止。','Stopped.'));model=undefined;snapshot=undefined;setStatus('stopped');if(settings.schematic)schematic();$('.code-line.active')?.classList.remove('active');activeLine=-1;$('.readout').hidden=true;}
-function setLesson(id:string,updateHash=true){const l=lessons.find(l=>l.id===id);if(!l)return;save();stop();lesson=l;values=normalize(l,saved[l.id]??{});activeTab='overview';setExpandedPanel();$('.code-body').scrollTop=0;$('.serial').style.removeProperty('--serial-height');$('.inspector').hidden=true;Object.assign(stage.settings,settings);stage.setLesson(l,values);inspected='';schematicHover=false;renderCards();const card=$('.course-card.active');$('.course-track').scrollLeft=Math.max(0,card.offsetLeft-($('.course-track').clientWidth-card.clientWidth)/2);renderInfo();renderCode();schematic();$('.schematic').hidden=!settings.schematic;stage.updateCamera();$('.serial-logs').replaceChildren();document.title=title()+' · '+ui[0];if(updateHash)history.replaceState(null,'','#'+l.id);menu='';$('.flyout').hidden=true;updateNav();}
+function setLesson(id:string,updateHash=true){const l=lessons.find(l=>l.id===id);if(!l)return;save();stop();lesson=l;if(l.optional)courseRoute='all';values=normalize(l,saved[l.id]??{});activeTab='overview';setExpandedPanel();$('.code-body').scrollTop=0;$('.serial').style.removeProperty('--serial-height');$('.inspector').hidden=true;Object.assign(stage.settings,settings);stage.setLesson(l,values);inspected='';schematicHover=false;renderCards();centerActiveCourse();renderInfo();renderCode();schematic();$('.schematic').hidden=!settings.schematic;stage.updateCamera();$('.serial-logs').replaceChildren();document.title=title()+' · '+ui[0];if(updateHash)history.replaceState(null,'','#'+l.id);menu='';$('.flyout').hidden=true;updateNav();}
 function setSetting(key:string,value:boolean){(settings as Record<string,boolean>)[key]=value;store('settings',settings);Object.assign(stage.settings,settings);if(key==='schematic'){$('.schematic').hidden=!value;schematic();stage.updateCamera();}document.querySelector('[data-view="'+key+'"]')?.setAttribute('aria-checked',String(value));}
 function openMenu(kind:string){
  const el=$('.flyout');if(menu===kind&&!el.hidden){el.hidden=true;menu='';updateNav();return;}menu=kind;el.hidden=false;updateNav();
@@ -255,14 +344,37 @@ function openMenu(kind:string){
  $('.flyout-close').onclick=()=>{el.hidden=true;menu='';updateNav();};
  el.querySelectorAll<HTMLElement>('[data-component]').forEach(b=>b.onclick=()=>{el.hidden=true;menu='';stage.select(b.dataset.component!);openInspector(b.dataset.component!);});
  el.querySelectorAll<HTMLInputElement>('[data-setting]').forEach(b=>b.onchange=()=>setSetting(b.dataset.setting!,b.checked));
- const reset=el.querySelector<HTMLButtonElement>('.reset-progress');if(reset)reset.onclick=()=>{done.clear();store('done',[]);renderCards();toast(text('学习进度已重置','Progress reset'));};
+ const reset=el.querySelector<HTMLButtonElement>('.reset-progress');if(reset)reset.onclick=()=>{done.clear();passedLabs.clear();store('done',[]);store('passedLabs',[]);renderCards();syncLabProgress();toast(text('学习进度已重置','Progress reset'));};
  el.querySelectorAll<HTMLButtonElement>('[data-language]').forEach(b=>b.onclick=()=>{store('language',b.dataset.language);location.reload();});
 }
 function resetView(){endCommandStream();$('.inspector').hidden=true;inspected='';syncSchematicSelection();stage.reset();}
 document.querySelectorAll<HTMLElement>('[data-nav]').forEach(b=>b.onclick=()=>{const kind=b.dataset.nav!;if(kind==='home'){resetView();$('.flyout').hidden=true;menu='';}else if(kind==='play'){if(status==='stopped')void run();else stop();}else openMenu(kind);});
 $('#rail-toggle').onclick=()=>{const expanded=$('.rail').classList.toggle('expanded');$('#rail-toggle').setAttribute('aria-expanded',String(expanded));$('#rail-toggle').setAttribute('aria-label',expanded?text('收起侧边栏','Collapse sidebar'):text('展开侧边栏','Expand sidebar'));};
-document.querySelectorAll<HTMLElement>('[data-tab]').forEach(b=>b.onclick=()=>{activeTab=b.dataset.tab!;renderInfo();});
+const tabs=[...document.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+tabs.forEach(button=>{
+ button.onclick=()=>{activeTab=button.dataset.tab!;renderInfo();};
+ button.onkeydown=event=>{
+  const visible=tabs.filter(tab=>!tab.hidden),index=visible.indexOf(button);
+  let next:HTMLButtonElement;
+  switch(event.key){
+   case 'ArrowLeft':next=visible.at(index-1)!;break;
+   case 'ArrowRight':next=visible[(index+1)%visible.length];break;
+   case 'Home':next=visible[0];break;
+   case 'End':next=visible.at(-1)!;break;
+   default:return;
+  }
+  event.preventDefault();next.click();next.focus();
+ };
+});
+document.querySelectorAll<HTMLButtonElement>('[data-route]').forEach(button=>button.onclick=()=>{
+ const route=button.dataset.route==='robot'?'robot':'all';
+ if(route===courseRoute)return;
+ courseRoute=route;
+ if(route==='robot'&&lesson.optional){setLesson(robotRoute[0].id);return;}
+ renderCards();centerActiveCourse();
+});
 document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(b=>b.onclick=()=>{const id=b.dataset.view!;if(id==='rotateLeft')stage.turn(-1);if(id==='rotateRight')stage.turn(1);if(id==='plus')stage.magnify(1.18);if(id==='minus')stage.magnify(1/1.18);if(id==='reset')resetView();if(id==='flow'||id==='schematic')setSetting(id,!(settings as Record<string,boolean>)[id]);$('.minimap').hidden=!stage.focused&&Math.abs(stage.zoom-1)<.05&&stage.pan.length()<1;});
+window.addEventListener('resize',centerActiveCourse);
 $('.course-arrow.next').onclick=()=>$('.course-track').scrollBy({left:440,behavior:'smooth'});
 $('.course-arrow.prev').onclick=()=>$('.course-track').scrollBy({left:-440,behavior:'smooth'});
 $('#run').onclick=()=>{if(status==='stopped')void run();else stop();};

@@ -31,7 +31,7 @@ It does not replace hardware. It replaces the expensive trial-and-error before h
 
 - 3D board and components: pan, rotate, zoom, pick, inspector, and focus.
 - Parameters, example code, schematics, scenarios, and serial feedback are linked together.
-- Four lesson tabs, code copy, simulated run/stop, settings, and local learning progress.
+- Lesson tabs, code copy, simulated run/stop, settings and local learning progress. Lessons 20 and 25 include lab procedures and acceptance criteria.
 - Classroom demos for knob dimming, a night light, a mini piano, a smart plant, Wi-Fi, HTTP, and web control.
 - The robotics spine covers ranging, motor drivers, encoders, PI speed control, differential drive, UART, BLE, ESP-NOW, and a complete two-wheel robot; external commands follow ROS 2 Twist semantics (m/s, rad/s).
 - Lessons are in Chinese; English instructions and a 13-language UI entry are provided. Full lesson text for the other 11 languages is not yet translated.
@@ -78,22 +78,19 @@ Learning progress is stored in the visitor's browser and is not synced across de
 
 ## Lessons
 
-Lessons 1–16 are the parts bin: 1–12 cover levels, PWM, ADC, I²C and timing; 13–16 hand control to an outside device. Lessons 17–25 are the machine itself: sensing, actuation, feedback, communication and safe stop. Grouping is for reading only; nothing is locked.
+[Open the online lab](https://aigeekops.github.io/learn-esp32/) and switch between Robot path and All courses in the lesson carousel. Each lesson keeps its original number.
 
-Wiring comes in two stages: lessons 1–16 are breadboard experiments, lessons 17–25 assemble the robot on a [fixed pin map](docs/PIN_MAP.md). The one-time migration between them is documented in the pin budget.
+| Route | Lessons | Content |
+| --- | --- | --- |
+| Robot path | 01–04, 09 | Board, LED, button, knob and non-blocking timing |
+| Robot path | 17–22, 25 | Ranging, motor drive, encoder, PI, differential drive, UART and the complete robot |
+| Component electives | 05–08, 10–12 | RGB, light, temperature, OLED, servo, plants and piano |
+| Network electives | 13–16 | Wi-Fi, web temperature, web LED control and plant monitoring |
+| Wireless control electives | 23–24 | BLE and ESP-NOW |
 
-| Lesson | Content |
-| --- | --- |
-| 01–04 | Meet the ESP32, blink, button, knob dimming |
-| 05–08 | RGB mixing, night light, temperature alarm, OLED |
-| 09–12 | Non-blocking control, servo, smart plant, mini piano (optional) |
-| 13–16 | Wi-Fi, web temperature, web LED control (optional), connected plant monitor (optional) |
-| 17–20 | Ultrasonic ranging, motor drive, encoder feedback, PI speed control |
-| 21–25 | Differential drive, UART, BLE (optional), ESP-NOW (optional), complete two-wheel robot |
+Hardware wiring starts with breadboard experiments in lessons 1–16 and moves to a fixed robot pin map in lessons 17–25. The [pin budget](docs/PIN_MAP.md) lists conflicts and the migration steps.
 
-Lessons marked optional are not on the main dependency chain and can be skipped; lessons 23 and 24 are two carriers of the same command contract, so either one is enough.
-
-See [lesson definitions](docs/CURRICULUM.md) for lesson parameters, pins, and the four-tab content.
+[Lesson 20](https://aigeekops.github.io/learn-esp32/#speed) and [lesson 25](https://aigeekops.github.io/learn-esp32/#robot) have a Lab tab. The first run marks the lab as started. Mark it as passed once your measurements meet the criteria. See the [lesson definitions](docs/CURRICULUM.md) for parameters and pins.
 
 ## Programming Guide
 
