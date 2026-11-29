@@ -58,7 +58,7 @@ const passedLabs=new Set(load<string[]>('passedLabs',[]).filter(id=>lessonLabs[i
 const robotRoute=lessons.filter(l=>!l.optional);
 let courseRoute:'all'|'robot'='all';
 let saved=load<Record<string,Values>>('values',{});
-let settings={labels:true,flow:true,grid:true,autoRotate:false,sound:true,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,schematic:true,...load<Record<string,boolean>>('settings',{})};
+let settings={labels:true,flow:true,grid:true,autoRotate:false,sound:true,reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,schematic:false,...load<Record<string,boolean>>('settings',{})};
 let lesson:Lesson=lessons.find(l=>l.id===location.hash.slice(1))??lessons[0];
 let values=normalize(lesson,saved[lesson.id]??{}),activeTab='overview',inspected='',hoveredPart='',schematicHover=false,menu='',status:'stopped'|'loading'|'running'='stopped',runToken=0;
 let model:Simulation|undefined,snapshot:Snapshot|undefined,lastFrame=0,toastTimer:ReturnType<typeof setTimeout>;
@@ -401,7 +401,7 @@ let serialDrag:{y:number;height:number}|undefined;
 $('.serial-grip').onpointerdown=e=>{serialDrag={y:e.clientY,height:$('.serial-logs').clientHeight};$('.serial-grip').setPointerCapture(e.pointerId);};
 $('.serial-grip').onpointermove=e=>{if(serialDrag){$('.serial').style.setProperty('--serial-height',Math.min(240,Math.max(35,serialDrag.height+serialDrag.y-e.clientY))+'px');}};
 $('.serial-grip').onpointerup=()=>serialDrag=undefined;
-$('.minimap').innerHTML='<svg viewBox="0 0 100 65"><path d="M8 8h84v49H8z" fill="none" stroke="#d4d1bd"/><rect x="23" y="15" width="19" height="36" rx="2" fill="#577475"/><rect x="52" y="14" width="29" height="37" rx="2" fill="#dfddcb"/><rect class="map-viewport" x="13" y="9" width="65" height="46" rx="3" fill="none" stroke="#739b92" stroke-dasharray="3 2"/></svg>';
+$('.minimap').innerHTML='<svg viewBox="0 0 100 65"><path d="M8 8h84v49H8z" fill="none" stroke="var(--line)"/><rect x="23" y="15" width="19" height="36" rx="2" fill="var(--muted)"/><rect x="52" y="14" width="29" height="37" rx="2" fill="var(--line)"/><rect class="map-viewport" x="13" y="9" width="65" height="46" rx="3" fill="none" stroke="var(--brand)" stroke-dasharray="3 2"/></svg>';
 let mapHeld=false;function panMinimap(e:PointerEvent){const box=$('.minimap').getBoundingClientRect(),center=stage.center();stage.pan.set((e.clientX-box.left)/box.width*120-50-center.x,0,(e.clientY-box.top)/box.height*100-40-center.z);stage.updateCamera();}$('.minimap').onpointerdown=e=>{mapHeld=true;$('.minimap').setPointerCapture(e.pointerId);panMinimap(e);};$('.minimap').onpointermove=e=>{if(mapHeld)panMinimap(e);};$('.minimap').onpointerup=$('.minimap').onpointercancel=()=>{mapHeld=false;};
 window.addEventListener('hashchange',()=>setLesson(location.hash.slice(1),false));
 window.addEventListener('keydown',e=>{

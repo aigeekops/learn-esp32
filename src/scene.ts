@@ -24,10 +24,10 @@ export class Workbench{
   this.onSelect=callbacks.select;this.onHover=callbacks.hover;this.onInput=callbacks.input;this.onButton=callbacks.button;this.onKey=callbacks.key;
   this.renderer=new T.WebGLRenderer({antialias:true,alpha:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));this.renderer.setClearColor(0,0);this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=T.PCFShadowMap;
   this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.domElement.setAttribute('aria-label','交互式 ESP32 3D 视图：拖动平移，Q/E 旋转，滚轮缩放');this.renderer.domElement.setAttribute('role','img');this.renderer.domElement.tabIndex=0;this.host.append(this.renderer.domElement);
-  this.scene.add(this.root,new T.HemisphereLight(0xfffcf2,0xb6a68b,2));
-  const sun=new T.DirectionalLight(0xfff6e8,2.3);sun.position.set(-60,110,-40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-100,right:100,top:100,bottom:-100,near:1,far:300});sun.shadow.bias=-.001;sun.shadow.normalBias=.1;this.scene.add(sun);
-  const ground=new T.Mesh(new T.PlaneGeometry(600,600),new T.ShadowMaterial({opacity:.12}));ground.rotation.x=-Math.PI/2;ground.position.y=-2;ground.receiveShadow=true;this.scene.add(ground);
-  this.grid=new T.GridHelper(600,150,0xbdb6a5,0xd0c7b5);this.grid.position.y=-1.9;this.grid.material.transparent=true;this.grid.material.opacity=.42;this.grid.material.depthWrite=false;this.scene.add(this.grid);this.scene.fog=new T.FogExp2(0xf3eedf,.0035);
+  this.scene.add(this.root,new T.HemisphereLight(0xffffff,0xc8c8c8,2));
+  const sun=new T.DirectionalLight(0xffffff,2.3);sun.position.set(-60,110,-40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-100,right:100,top:100,bottom:-100,near:1,far:300});sun.shadow.bias=-.001;sun.shadow.normalBias=.1;this.scene.add(sun);
+  const ground=new T.Mesh(new T.PlaneGeometry(600,600),new T.ShadowMaterial({opacity:.08}));ground.rotation.x=-Math.PI/2;ground.position.y=-2;ground.receiveShadow=true;this.scene.add(ground);
+  this.grid=new T.GridHelper(600,150,0xbfbfbf,0xe3e3e3);this.grid.position.y=-1.9;this.grid.material.transparent=true;this.grid.material.opacity=.42;this.grid.material.depthWrite=false;this.scene.add(this.grid);this.scene.fog=new T.FogExp2(0xffffff,.0035);
   this.watermark=this.desktopWatermark();this.scene.add(this.watermark);
   this.tags=document.createElement('div');this.tags.className='scene-tags';this.host.append(this.tags);
   this.ring=this.makeRing(.8);this.scene.add(this.ring);
@@ -43,9 +43,9 @@ export class Workbench{
  }
  private desktopWatermark(){
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=160;
-  const ctx=canvas.getContext('2d')!;ctx.fillStyle='#a99c82';ctx.font='600 88px "PingFang SC", "Microsoft YaHei", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('公众号 · 极客行动',512,80);
+  const ctx=canvas.getContext('2d')!;ctx.fillStyle='#50617a';ctx.font='600 88px "PingFang SC", "Microsoft YaHei", sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('公众号 · 极客行动',512,80);
   const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=this.renderer.capabilities.getMaxAnisotropy();
-  const mesh=new T.Mesh(new T.PlaneGeometry(64,10),new T.MeshBasicMaterial({map,transparent:true,opacity:.55,depthWrite:false}));
+  const mesh=new T.Mesh(new T.PlaneGeometry(54,8.4375),new T.MeshBasicMaterial({map,transparent:true,opacity:.32,depthWrite:false}));
   mesh.rotation.x=-Math.PI/2;mesh.position.set(5,-1.85,49);return mesh;
  }
  mat(color:T.ColorRepresentation,metal=0){const m=new T.MeshStandardMaterial({color,roughness:.65,metalness:metal,flatShading:true});this.materials.push(m);return m;}
@@ -277,7 +277,7 @@ export class Workbench{
   this.tags.append(b);this.labelNodes.set(id,b);const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.dataset.leader=id;this.tags.querySelector('svg')!.append(line);
  }
  private makeRing(opacity:number){
-  const group=new T.Group();for(const [inner,outer] of [[1,1.045],[1.14,1.16]]){const ring=new T.Mesh(new T.RingGeometry(inner,outer,64),new T.MeshBasicMaterial({color:0x319c9b,transparent:true,opacity,depthWrite:false,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;group.add(ring);}group.visible=false;return group;
+  const group=new T.Group();for(const [inner,outer] of [[1,1.045],[1.14,1.16]]){const ring=new T.Mesh(new T.RingGeometry(inner,outer,64),new T.MeshBasicMaterial({color:0x1e4fa3,transparent:true,opacity,depthWrite:false,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;group.add(ring);}group.visible=false;return group;
  }
  private restoreBounce(){if(this.bounce)this.bounce.group.position.y=this.bounce.baseY;}
  private animateHover(time:number){
@@ -456,7 +456,7 @@ export class Workbench{
    const end=garden?watering.group.worldToLocal(garden.group.localToWorld(new T.Vector3(0,13,0))):new T.Vector3(12,-4,-18);
    for(let i=0;i<9;i++){const drop=watering.group.getObjectByName('water-drop-'+i)!;drop.visible=!!s?.watering;drop.position.copy(new T.Vector3(9,10,-10).lerp(end,((time/650+i/9)%1)));}
   }
-  for(let i=0;i<8;i++){const key=this.entries.get('key-'+i);if(key){const cap=key.group.getObjectByName('key-cap') as T.Mesh;key.group.position.y=s?.noteIndex===i?-.8:0;(cap.material as T.MeshStandardMaterial).color.set(s?.noteIndex===i?'#a1c6bc':'#f4efdf');}}
+  for(let i=0;i<8;i++){const key=this.entries.get('key-'+i);if(key){const cap=key.group.getObjectByName('key-cap') as T.Mesh;key.group.position.y=s?.noteIndex===i?-.8:0;(cap.material as T.MeshStandardMaterial).color.set(s?.noteIndex===i?'#9bb6df':'#f4efdf');}}
   const lamp=this.entries.get('lamp');if(lamp){const pool=lamp.group.getObjectByName('lamp-pool') as T.Mesh;(pool.material as T.MeshStandardMaterial).opacity=Number(this.values.light??75)/100*.45;const bulb=lamp.group.getObjectByName('lamp-bulb') as T.Mesh;(bulb.material as T.MeshStandardMaterial).emissive.set('#ffe0a0');(bulb.material as T.MeshStandardMaterial).emissiveIntensity=Number(this.values.light??75)/100;}
   if(this.oledTexture){
    const text=s?.oled.join('\n')??'ESP32\nRUN TO START';
