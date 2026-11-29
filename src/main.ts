@@ -274,11 +274,13 @@ function openInspector(id:string){
  if(!id){const el=$('.inspector');if(!el.hidden){el.hidden=true;inspected='';syncSchematicSelection();}return;}
  const controller=['computer','phone','peer'].includes(id);
  const entry=stage.entries.get(id);if(!entry)return;inspected=id;const relevant=lesson.params.filter(p=>id==='resistor'?p.key==='ohms':p.part===id&&p.key!=='ohms');stage.select(id);syncSchematicSelection();
+ const viewActions='<button class="action-btn" data-action="focus">'+icon('focus',14)+text('放大查看','Focus')+'</button>'+
+  '<button class="action-btn" data-action="overview">'+icon('collapse',14)+text('返回全景','Full view')+'</button>';
  const el=$('.inspector');el.hidden=false;el.innerHTML='<h3>'+(entry?(english?entry.en:entry.label):id)+'</h3><button class="inspector-close" aria-label="'+text('关闭检查器','Close inspector')+'">'+icon('close')+'</button><p>'+esc(componentDescription(id,lesson,english))+'</p>'+relevant.map(paramHtml).join('')+
  (id==='button'||id==='watering'?'<button class="action-btn primary hold-btn" aria-pressed="false">'+(id==='watering'?text('按住浇水','Hold to water'):text('按住按钮','Hold button'))+'</button>':'')+
  (id==='piano'||id.startsWith('key-')?'<div class="piano-keys" role="group" aria-label="'+text('琴键','Piano keys')+'">'+noteNames.map((name,i)=>'<button data-piano-key="'+i+'" aria-label="'+name+' '+text('琴键','key')+'" aria-pressed="false">'+name+'<small>'+(i+1)+'</small></button>').join('')+'</div>':'')+
  (id==='browser'||controller?'<div class="device-preview"><b>'+(controller?text('通信控制台 · 教学模拟','Command console · teaching model'):text('设备网页 · 教学模拟','Device webpage · teaching model'))+'</b><strong data-device-reading>—</strong><pre data-device-response aria-live="polite"></pre></div>':'')+
- '<div class="inspector-actions"><button class="action-btn" data-action="focus">'+icon('focus',14)+text('放大查看','Focus')+'</button>'+(id==='browser'||controller?'<button class="action-btn primary" data-action="send">'+icon('send',14)+(controller?text('发送一次','Send once'):text('发送请求','Send request'))+'</button>':id==='reset'?'<button class="action-btn" data-action="reset">'+text('复位程序','Reset sketch')+'</button>':(lesson.parts.includes(id as never)||id==='resistor'||id.startsWith('rgb-resistor-'))?'<button class="action-btn" data-action="run">'+text(status==='running'?'停止程序':'运行后可见',status==='running'?'Stop':'Run sketch')+'</button>':'')+'</div>'+(controller?'<button class="action-btn stream-command" aria-pressed="false">'+text('按住持续发送','Hold to keep sending')+'</button><small class="command-tip">'+text('每 250 ms 发送；松开 1 秒后指令过期停车。','Sends every 250 ms. Stops one second after release.')+'</small>':'');
+ '<div class="inspector-actions">'+viewActions+(id==='browser'||controller?'<button class="action-btn primary" data-action="send">'+icon('send',14)+(controller?text('发送一次','Send once'):text('发送请求','Send request'))+'</button>':id==='reset'?'<button class="action-btn" data-action="reset">'+text('复位程序','Reset sketch')+'</button>':(lesson.parts.includes(id as never)||id==='resistor'||id.startsWith('rgb-resistor-'))?'<button class="action-btn" data-action="run">'+text(status==='running'?'停止程序':'运行后可见',status==='running'?'Stop':'Run sketch')+'</button>':'')+'</div>'+(controller?'<button class="action-btn stream-command" aria-pressed="false">'+text('按住持续发送','Hold to keep sending')+'</button><small class="command-tip">'+text('每 250 ms 发送；松开 1 秒后指令过期停车。','Sends every 250 ms. Stops one second after release.')+'</small>':'');
  $('.inspector-close').onclick=()=>{endCommandStream();el.hidden=true;inspected='';syncSchematicSelection();stage.reset();};
  el.querySelectorAll<HTMLButtonElement>('[data-swatch]').forEach((b,i,all)=>{b.onclick=()=>updateParam('color',b.dataset.swatch!);b.onkeydown=e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();const next=all[(i+(['ArrowLeft','ArrowUp'].includes(e.key)?all.length-1:1))%all.length];next.focus();updateParam('color',next.dataset.swatch!);}};});
  el.querySelectorAll<HTMLInputElement|HTMLSelectElement>('[data-param]').forEach(input=>input.oninput=()=>{const p=lesson.params.find(p=>p.key===input.dataset.param)!;updateParam(p.key,p.options?input.value:Number(input.value));});
@@ -293,6 +295,10 @@ function openInspector(id:string){
  });
  stage.showSelection(id);
  el.querySelector<HTMLButtonElement>('[data-action="focus"]')!.onclick=()=>stage.focus(id);
+ el.querySelector<HTMLButtonElement>('[data-action="overview"]')!.onclick=()=>{
+  stage.reset();
+  stage.select(id);
+ };
  const action=el.querySelector<HTMLButtonElement>('[data-action="run"]');if(action)action.onclick=()=>{if(status==='running')stop();else void run();openInspector(id);};
  const reset=el.querySelector<HTMLButtonElement>('[data-action="reset"]');if(reset)reset.onclick=()=>{stop();void run();};
  const send=el.querySelector<HTMLButtonElement>('[data-action="send"]');if(send)send.onclick=sendCommand;
